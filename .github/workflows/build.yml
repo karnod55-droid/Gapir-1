@@ -15,11 +15,11 @@ jobs:
 
       - name: ZIP faylni avtomatik ochish
         run: |
+          rm -rf extracted_app
+          mkdir -p extracted_app
           unzip -o *.zip -d extracted_app
-          # Agar ZIP ichida bitta asosiy papka bo'lsa, o'shanga kirib fayllarni asosiy joyga ko'chiradi
-          if [ -d extracted_app/*/app ]; then
-            mv extracted_app/*/* extracted_app/
-          fi
+          echo "=== Ichidagi fayllar ==="
+          ls -la extracted_app
 
       - name: Java (JDK 17) o'rnatish
         uses: actions/setup-java@v4
@@ -27,14 +27,25 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Gradle o'rnatish (agar gradlew bo'lmasa)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: APK yig'ish (Gradle)
-        working-directory: extracted_app
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          PROJECT_DIR=$(find extracted_app -name "settings.gradle*" -o -name "build.gradle" | head -n 1 | xargs dirname)
+          echo "Loyiha papkasi: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          if [ -f "gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
 
       - name: Tayyor APK ni yuklash
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: extracted_app/app/build/outputs/apk/debug/*.apk
+          path: extracted_app/**/build/outputs/apk/debug/*.apk
