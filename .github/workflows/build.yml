@@ -1,0 +1,40 @@
+name: Build APK from ZIP
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repozitoriyni yuklash
+        uses: actions/checkout@v4
+
+      - name: ZIP faylni avtomatik ochish
+        run: |
+          unzip -o *.zip -d extracted_app
+          # Agar ZIP ichida bitta asosiy papka bo'lsa, o'shanga kirib fayllarni asosiy joyga ko'chiradi
+          if [ -d extracted_app/*/app ]; then
+            mv extracted_app/*/* extracted_app/
+          fi
+
+      - name: Java (JDK 17) o'rnatish
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: APK yig'ish (Gradle)
+        working-directory: extracted_app
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Tayyor APK ni yuklash
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: extracted_app/app/build/outputs/apk/debug/*.apk
